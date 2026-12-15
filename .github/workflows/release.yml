@@ -48,8 +48,12 @@ jobs:
       run: |
         RELEASE_VERSION=${{ env.RELEASE_VERSION }}
         if [[ -z ${RELEASE_VERSION} ]]; then
-          git fetch --tags
+          git fetch --depth=1 https://github.com/containerd/overlaybd.git '+refs/tags/v*:refs/tags/v*'
           RELEASE_VERSION=$(git tag --sort=v:refname -l v* | tail -1) # v1.1.3
+          if [[ -z ${RELEASE_VERSION} ]]; then
+            echo "::error title=Release version not found::No upstream v* tags are available."
+            exit 1
+          fi
           version="${RELEASE_VERSION#v}"
 
           IFS='.' read -ra version_parts <<< "$version"
