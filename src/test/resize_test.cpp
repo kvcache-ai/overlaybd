@@ -96,7 +96,9 @@ TEST_F(ResizeTest, BasicShrinkExpand) {
     ASSERT_EQ(0, write_data_file(extfs, "/testdata", 2 * MB));
     delete extfs;
 
-    ASSERT_EQ(0, photon::fs::resize_extfs(file, 128 * MB));
+    uint64_t new_size = 128 * MB;
+    ASSERT_EQ(0, photon::fs::resize_extfs(file, &new_size, 0));
+    EXPECT_EQ(128 * MB, new_size);
 
     extfs = photon::fs::new_extfs(file);
     ASSERT_NE(nullptr, extfs);
@@ -107,7 +109,9 @@ TEST_F(ResizeTest, BasicShrinkExpand) {
     delete extfs;
 
     file->ftruncate(512 * MB);
-    ASSERT_EQ(0, photon::fs::resize_extfs(file, 512 * MB));
+    new_size = 512 * MB;
+    ASSERT_EQ(0, photon::fs::resize_extfs(file, &new_size, 0));
+    EXPECT_EQ(512 * MB, new_size);
 
     extfs = photon::fs::new_extfs(file);
     ASSERT_NE(nullptr, extfs);
@@ -124,12 +128,15 @@ TEST_F(ResizeTest, ShrinkThenExpand) {
     ASSERT_NE(nullptr, file);
 
     file->ftruncate(512 * MB);
-    ASSERT_EQ(0, photon::fs::resize_extfs(file, 512 * MB));
+    uint64_t new_size = 512 * MB;
+    ASSERT_EQ(0, photon::fs::resize_extfs(file, &new_size, 0));
 
-    ASSERT_EQ(0, photon::fs::resize_extfs(file, 128 * MB));
+    new_size = 128 * MB;
+    ASSERT_EQ(0, photon::fs::resize_extfs(file, &new_size, 0));
 
     file->ftruncate(512 * MB);
-    ASSERT_EQ(0, photon::fs::resize_extfs(file, 512 * MB));
+    new_size = 512 * MB;
+    ASSERT_EQ(0, photon::fs::resize_extfs(file, &new_size, 0));
 
     auto extfs = photon::fs::new_extfs(file);
     ASSERT_NE(nullptr, extfs);
@@ -154,7 +161,8 @@ TEST_F(ResizeTest, ShrinkWithRelocation) {
     }
     delete extfs;
 
-    ASSERT_EQ(0, photon::fs::resize_extfs(file, 128 * MB));
+    uint64_t new_size = 128 * MB;
+    ASSERT_EQ(0, photon::fs::resize_extfs(file, &new_size, 0));
 
     extfs = photon::fs::new_extfs(file);
     ASSERT_NE(nullptr, extfs);
@@ -180,7 +188,11 @@ TEST_F(ResizeTest, ShrinkTooSmall) {
     ASSERT_EQ(0, write_data_file(extfs, "/bigdata", 100 * MB));
     delete extfs;
 
-    EXPECT_NE(0, photon::fs::resize_extfs(file, 64 * MB));
+    uint64_t new_size = 64 * MB;
+    auto ret = photon::fs::resize_extfs(file, &new_size, 0);
+    EXPECT_EQ(EXT2_ET_TOOSMALL, ret);
+    EXPECT_GT(new_size, 100 * MB);
+    EXPECT_LE(new_size, 256 * MB);
 
     extfs = photon::fs::new_extfs(file);
     ASSERT_NE(nullptr, extfs);
@@ -210,7 +222,8 @@ TEST_F(ResizeTest, AllGroupsOccupied) {
     }
     delete extfs;
 
-    ASSERT_EQ(0, photon::fs::resize_extfs(file, 200 * MB));
+    uint64_t new_size = 200 * MB;
+    ASSERT_EQ(0, photon::fs::resize_extfs(file, &new_size, 0));
 
     extfs = photon::fs::new_extfs(file);
     ASSERT_NE(nullptr, extfs);
@@ -234,7 +247,8 @@ TEST_F(ResizeTest, AllGroupsOccupied) {
     delete extfs;
 
     file->ftruncate(512 * MB);
-    ASSERT_EQ(0, photon::fs::resize_extfs(file, 512 * MB));
+    new_size = 512 * MB;
+    ASSERT_EQ(0, photon::fs::resize_extfs(file, &new_size, 0));
 
     extfs = photon::fs::new_extfs(file);
     ASSERT_NE(nullptr, extfs);
@@ -254,7 +268,8 @@ TEST_F(ResizeTest, ShrinkToMinimum) {
     ASSERT_EQ(0, write_data_file(extfs, "/data", 10 * MB));
     delete extfs;
 
-    ASSERT_EQ(0, photon::fs::resize_extfs(file, 128 * MB));
+    uint64_t new_size = 128 * MB;
+    ASSERT_EQ(0, photon::fs::resize_extfs(file, &new_size, 0));
 
     extfs = photon::fs::new_extfs(file);
     ASSERT_NE(nullptr, extfs);
@@ -272,7 +287,8 @@ TEST_F(ResizeTest, ExpandThenWrite) {
     ASSERT_NE(nullptr, file);
 
     file->ftruncate(512 * MB);
-    ASSERT_EQ(0, photon::fs::resize_extfs(file, 512 * MB));
+    uint64_t new_size = 512 * MB;
+    ASSERT_EQ(0, photon::fs::resize_extfs(file, &new_size, 0));
 
     auto extfs = photon::fs::new_extfs(file);
     ASSERT_NE(nullptr, extfs);
@@ -295,12 +311,16 @@ TEST_F(ResizeTest, MultipleResizes) {
     ASSERT_EQ(0, write_data_file(extfs, "/persistent", 4 * MB));
     delete extfs;
 
-    ASSERT_EQ(0, photon::fs::resize_extfs(file, 256 * MB));
+    uint64_t new_size = 256 * MB;
+    ASSERT_EQ(0, photon::fs::resize_extfs(file, &new_size, 0));
     file->ftruncate(1024 * MB);
-    ASSERT_EQ(0, photon::fs::resize_extfs(file, 1024 * MB));
-    ASSERT_EQ(0, photon::fs::resize_extfs(file, 128 * MB));
+    new_size = 1024 * MB;
+    ASSERT_EQ(0, photon::fs::resize_extfs(file, &new_size, 0));
+    new_size = 128 * MB;
+    ASSERT_EQ(0, photon::fs::resize_extfs(file, &new_size, 0));
     file->ftruncate(512 * MB);
-    ASSERT_EQ(0, photon::fs::resize_extfs(file, 512 * MB));
+    new_size = 512 * MB;
+    ASSERT_EQ(0, photon::fs::resize_extfs(file, &new_size, 0));
 
     extfs = photon::fs::new_extfs(file);
     ASSERT_NE(nullptr, extfs);
@@ -314,7 +334,8 @@ TEST_F(ResizeTest, EmptyShrinkToMinimum) {
     auto file = create_image(512);
     ASSERT_NE(nullptr, file);
 
-    ASSERT_EQ(0, photon::fs::resize_extfs(file, 128 * MB));
+    uint64_t new_size = 128 * MB;
+    ASSERT_EQ(0, photon::fs::resize_extfs(file, &new_size, 0));
 
     auto extfs = photon::fs::new_extfs(file);
     ASSERT_NE(nullptr, extfs);
@@ -342,7 +363,8 @@ TEST_F(ResizeTest, ShrinkReducesGroups) {
     }
     delete extfs;
 
-    ASSERT_EQ(0, photon::fs::resize_extfs(file, 128 * MB));
+    uint64_t new_size = 128 * MB;
+    ASSERT_EQ(0, photon::fs::resize_extfs(file, &new_size, 0));
 
     extfs = photon::fs::new_extfs(file);
     ASSERT_NE(nullptr, extfs);

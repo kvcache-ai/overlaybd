@@ -1,13 +1,16 @@
 include(FetchContent)
 set(FETCHCONTENT_QUIET false)
 set(PHOTON_ENABLE_EXTFS ON)
-set(PHOTON_ENABLE_RESIZE ON)
-add_definitions(-DPHOTON_ENABLE_RESIZE)
+if(NOT ORIGIN_EXT2FS)
+  set(PHOTON_ENABLE_RESIZE ON)
+else()
+  set(PHOTON_ENABLE_RESIZE OFF)
+endif()
 
 FetchContent_Declare(
   photon
   GIT_REPOSITORY https://github.com/alibaba/PhotonLibOS.git
-  GIT_TAG 0178d14499d8639759a81e32ad58da5226df5e9b
+  GIT_TAG 35060ef95c3c61ed0fd5e4b6c03b9ebadba1c145
 )
 
 if(BUILD_TESTING)

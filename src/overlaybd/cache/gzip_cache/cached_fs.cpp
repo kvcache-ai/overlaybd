@@ -14,6 +14,7 @@
    limitations under the License.
 */
 #include "cached_fs.h"
+#include <photon/common/alog.h>
 #include "../full_file_cache/cache_pool.h"
 #include "../cache.h"
 #include <photon/common/estring.h>

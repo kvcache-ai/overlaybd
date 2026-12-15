@@ -13,6 +13,9 @@
    See the License for the specific language governing permissions and
    limitations under the License.
 */
+#ifdef PHOTON_ENABLE_RESIZE
+#include <photon/fs/extfs/extfs.h>
+#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -36,9 +39,6 @@
 #include "overlaybd/gzip/gz.h"
 #include "overlaybd/gzindex/gzfile.h"
 #include "overlaybd/tar/tar_file.h"
-#ifdef PHOTON_ENABLE_RESIZE
-#include <photon/fs/extfs/extfs.h>
-#endif
 
 #define PARALLEL_LOAD_INDEX 32
 using namespace photon::fs;
@@ -644,7 +644,8 @@ int ImageFile::resize(uint64_t target_size, bool resize_fs) {
 
     if (resize_fs) {
 #ifdef PHOTON_ENABLE_RESIZE
-        if (photon::fs::resize_extfs(m_file, target_size, 0) != 0) {
+        uint64_t new_size = target_size;
+        if (photon::fs::resize_extfs(m_file, &new_size, 0) != 0) {
             if (target_size >= current) {
                 LOG_ERROR("resize_extfs failed. "
                           "Re-run to retry or use e2fsck to recover.");

@@ -42,7 +42,7 @@ char *test_ua = nullptr;
 photon::net::ISocketServer *new_server(std::string ip, uint16_t port) {
     auto server = photon::net::new_tcp_socket_server();
     server->timeout(1000UL*1000);
-    server->setsockopt(SOL_SOCKET, SO_REUSEPORT, 1);
+    server->setsockopt<int>(SOL_SOCKET, SO_REUSEPORT, 1);
     server->bind(port, photon::net::IPAddr(ip.c_str()));
     server->listen();
     server->set_handler(nullptr);

@@ -11,20 +11,161 @@
 @@ -216 +216 @@
 -        static void aio_completion_handler( sigval_t sigval )
 +        static void aio_completion_handler(union sigval sigval)
+diff --git a/thread/arch.cpp b/thread/arch.cpp
+index 10c4faa..f5bafd4 100644
+--- a/thread/arch.cpp
++++ b/thread/arch.cpp
+@@ -18,6 +18,6 @@ limitations under the License.
+
+ namespace photon {
+
+-uint32_t PAGE_SIZE = 0;
++uint32_t PHOTON_PAGE_SIZE = 0;
+
+ }
+\ No newline at end of file
+diff --git a/thread/arch.h b/thread/arch.h
+index 67a8bb0..638ad9c 100644
+--- a/thread/arch.h
++++ b/thread/arch.h
+@@ -21,6 +21,6 @@ limitations under the License.
+ namespace photon {
+
+ // Only available after photon::init() or photon::vcpu_init()
+-extern uint32_t PAGE_SIZE;
++extern uint32_t PHOTON_PAGE_SIZE;
+
+ }
+\ No newline at end of file
+diff --git a/thread/stack-allocator.cpp b/thread/stack-allocator.cpp
+index 83ed7f1..d9dae97 100644
+--- a/thread/stack-allocator.cpp
++++ b/thread/stack-allocator.cpp
+@@ -50,7 +50,7 @@ protected:
+
+     static void* __alloc(size_t alloc_size) {
+         void* ptr;
+-        int ret = ::posix_memalign(&ptr, PAGE_SIZE, alloc_size);
++        int ret = ::posix_memalign(&ptr, PHOTON_PAGE_SIZE, alloc_size);
+         if (ret != 0) {
+             errno = ret;
+             return nullptr;
+@@ -58,12 +58,12 @@ protected:
+ #if defined(__linux__)
+         madvise(ptr, alloc_size, MADV_NOHUGEPAGE);
+ #endif
+-        mprotect(ptr, PAGE_SIZE, PROT_NONE);
++        mprotect(ptr, PHOTON_PAGE_SIZE, PROT_NONE);
+         return ptr;
+     }
+
+     static void __dealloc(void* ptr, size_t size) {
+-        mprotect(ptr, PAGE_SIZE, PROT_READ | PROT_WRITE);
++        mprotect(ptr, PHOTON_PAGE_SIZE, PROT_READ | PROT_WRITE);
+         madvise(ptr, size, MADV_DONTNEED);
+         free(ptr);
+     }
+@@ -174,19 +174,19 @@ size_t pooled_stack_trim_threshold(size_t x);
+
+ void* default_photon_thread_stack_alloc(void*, size_t stack_size) {
+     char* ptr = nullptr;
+-    int err = posix_memalign((void**)&ptr, PAGE_SIZE, stack_size);
++    int err = posix_memalign((void**)&ptr, PHOTON_PAGE_SIZE, stack_size);
+     if (unlikely(err))
+         LOG_ERROR_RETURN(err, nullptr, "Failed to allocate photon stack! ",
+                          ERRNO(err));
+ #if defined(__linux__)
+     madvise(ptr, stack_size, MADV_NOHUGEPAGE);
+ #endif
+-    mprotect(ptr, PAGE_SIZE, PROT_NONE);
++    mprotect(ptr, PHOTON_PAGE_SIZE, PROT_NONE);
+     return ptr;
+ }
+
+ void default_photon_thread_stack_dealloc(void*, void* ptr, size_t size) {
+-    mprotect(ptr, PAGE_SIZE, PROT_READ | PROT_WRITE);
++    mprotect(ptr, PHOTON_PAGE_SIZE, PROT_READ | PROT_WRITE);
+ #if !defined(_WIN64) && !defined(__aarch64__)
+     madvise(ptr, size, MADV_DONTNEED);
+ #endif
+diff --git a/thread/test/test.cpp b/thread/test/test.cpp
+index 46de3a5..73ffb3a 100644
+--- a/thread/test/test.cpp
++++ b/thread/test/test.cpp
+@@ -382,7 +382,7 @@ void test_thread_switch(uint64_t nth, uint64_t stack_size)
+
+ TEST(Perf, ThreadSwitch)
+ {
+-    test_thread_switch(10, 16 * PAGE_SIZE);
++    test_thread_switch(10, 16 * PHOTON_PAGE_SIZE);
+     return;
+
+     const uint64_t stack_size = 8 * 1024 * 1024;
+@@ -404,7 +404,7 @@ TEST(Perf, ThreadSwitchWithStandaloneTSUpdater)
+ {
+     timestamp_updater_init();
+     DEFER(timestamp_updater_fini());
+-    test_thread_switch(10, 16 * PAGE_SIZE);
++    test_thread_switch(10, 16 * PHOTON_PAGE_SIZE);
+     return;
+ }
+
+@@ -733,7 +733,7 @@ TEST(Semaphore, heavy) {
+     semaphore sem(0);
+     const int thread_num = 100000;
+     for (int i=1; i<=thread_num;i++) {
+-        thread_create11(4 * PAGE_SIZE, semaphore_heavy, sem, i);
++        thread_create11(4 * PHOTON_PAGE_SIZE, semaphore_heavy, sem, i);
+     }
+     LOG_DEBUG("created ` threads", thread_num);
+     sem.signal(1);
+diff --git a/thread/thread.cpp b/thread/thread.cpp
+index 8202ea9..e4682fc 100644
 --- a/thread/thread.cpp
 +++ b/thread/thread.cpp
-@@ -91 +91 @@
--static constexpr size_t PAGE_SIZE = 1 << 12;
-+static constexpr size_t PHOTON_STACK_PAGE_SIZE = 1 << 12;
-@@ -133 +133 @@
--        int err = posix_memalign((void**)&ptr, PAGE_SIZE, stack_size);
-+        int err = posix_memalign((void**)&ptr, PHOTON_STACK_PAGE_SIZE, stack_size);
-@@ -931 +931 @@
--        stack_size = align_up(randomizer + stack_size + sizeof(thread), PAGE_SIZE);
-+        stack_size = align_up(randomizer + stack_size + sizeof(thread), PHOTON_STACK_PAGE_SIZE);
-@@ -1349 +1349 @@
+@@ -1097,10 +1097,10 @@ R"(
+         // stack contains struct, randomizer space, and reserved_space
+         size_t least_stack_size = sizeof(thread) + randomizer + 63 + reserved_space;
+         // at least a whole page for mprotect
+-        least_stack_size += PAGE_SIZE;
++        least_stack_size += PHOTON_PAGE_SIZE;
+         // and make sure it's at least 16K and aligned to page size
+-        least_stack_size = align_up(std::max(16UL * 1024, least_stack_size), PAGE_SIZE);
+-        stack_size = align_up(stack_size, PAGE_SIZE);
++        least_stack_size = align_up(std::max(16UL * 1024, least_stack_size), PHOTON_PAGE_SIZE);
++        stack_size = align_up(stack_size, PHOTON_PAGE_SIZE);
+         if (unlikely(stack_size < least_stack_size)) {
+             LOG_WARN(VALUE(stack_size), " is less than minimal value `, use the minimal value instead", least_stack_size);
+             stack_size = least_stack_size;
+@@ -1112,7 +1112,7 @@ R"(
+         p = align_down(p, 64);
+         auto th = new ((char*)p) thread;
+         th->buf = ptr;
+-        th->stackful_alloc_top = ptr + PAGE_SIZE;
++        th->stackful_alloc_top = ptr + PHOTON_PAGE_SIZE;
+         th->start = start;
+         th->stack_size = stack_size;
+         th->arg = arg;
+@@ -1545,7 +1545,7 @@ insert_list:
+             return;
+         }
+         auto rsp = (char*)th->stack._ptr;
 -        auto len = align_down(rsp - buf, PAGE_SIZE);
-+        auto len = align_down(rsp - buf, PHOTON_STACK_PAGE_SIZE);
++        auto len = align_down(rsp - buf, PHOTON_PAGE_SIZE);
+         madvise(buf, len, MADV_DONTNEED);
+ #endif
+     }
+@@ -2201,8 +2201,8 @@ insert_list:
+                          VCPU_ENABLE_PASSIVE_WORK_STEALING;
+         if (unlikely(flags & ~FLAGS))
+             LOG_ERROR_RETURN(EINVAL, -1, "invalid flags ", HEX(flags));
+-        if (unlikely(PAGE_SIZE == 0))
+-            PAGE_SIZE = getpagesize();
++        if (unlikely(PHOTON_PAGE_SIZE == 0))
++            PHOTON_PAGE_SIZE = getpagesize();
+         RunQ rq;
+         if (rq.current) return -1;      // re-init has no side-effect
+         char* ptr = nullptr;
 --- a/common/utility.cpp
 +++ b/common/utility.cpp
 @@ -17,0 +18 @@
@@ -36,3 +177,8 @@
 +#ifdef PHOTON_HAVE_EXECINFO
 @@ -70,0 +75 @@
 +#endif
+--- a/net/datagram_socket.cpp
++++ b/net/datagram_socket.cpp
+@@ -19 +19 @@
+-#include <sys/fcntl.h>
++#include <fcntl.h>

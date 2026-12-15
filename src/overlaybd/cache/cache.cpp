@@ -108,6 +108,7 @@ void ICachePool::set_trans_func(CacheFnTransFunc fn_trans_func) {
 }
 
 int ICachePool::store_release(ICacheStore *store) {
-    return cast(m_stores)->release(store->get_store_key());
+    cast(m_stores)->release(store->get_store_key());
+    return 0;
 }
 } // namespace FileSystem

@@ -42,6 +42,7 @@ target_link_libraries(overlaybd_image_lib
 # Propagate resize .o files to all consumers of overlaybd_image_lib.
 # These provide the resize_fs() symbol needed by photon's resize_extfs().
 if (NOT ORIGIN_EXT2FS)
+    set_property(SOURCE image_file.cpp APPEND PROPERTY COMPILE_DEFINITIONS PHOTON_ENABLE_RESIZE)
     target_link_libraries(overlaybd_image_lib
         ${E2FS_RESIZE_DIR}/resize2fs.o
         ${E2FS_RESIZE_DIR}/extent.o
